@@ -98,6 +98,7 @@ export async function onRequestPost(context: {
         ? body.cpuDifficulty
         : undefined;
 
+    // Se limpia la palabra (se quitan tildes) para la comparación estricta de letras
     const normalized = normalizeSpanishWord(body.word);
     if (normalized.length < 2 || normalized.length > 20 || !/^[A-ZÑ]+$/.test(normalized)) {
       return Response.json({
@@ -123,9 +124,10 @@ export async function onRequestPost(context: {
       );
     }
 
+    // Se enfatiza en el prompt que la validación ignora tildes
     const prompt = wantRackWords
-      ? `1) Verifica si la palabra española "${normalized}" es válida según las reglas oficiales del concurso Cifras y Letras (España / RAE).\n2) Además, a partir únicamente de estas ${rack.length} fichas disponibles [${rack.join(', ')}] (cada ficha puede usarse como máximo una vez), sugiere hasta 12 palabras españolas válidas reales.`
-      : `Verifica si la palabra española "${normalized}" es válida según las reglas oficiales del concurso Cifras y Letras (España / RAE).`;
+      ? `1) Verifica si la palabra española "${normalized}" es válida según las reglas del concurso Cifras y Letras. (Nota: Ignora si le faltan tildes).\n2) Además, a partir únicamente de estas ${rack.length} fichas disponibles [${rack.join(', ')}] (cada ficha puede usarse como máximo una vez), sugiere hasta 12 palabras españolas válidas reales sin usar acentos.`
+      : `Verifica si la palabra española "${normalized}" es válida según las reglas del concurso Cifras y Letras. (Nota: Ignora totalmente las tildes, da por válida la palabra aunque no las lleve).`;
 
     const responseSchema = wantRackWords
       ? {
@@ -168,7 +170,8 @@ export async function onRequestPost(context: {
           systemInstruction: {
             parts: [
               {
-                text: 'Eres el juez lingüístico oficial de Cifras y Letras España. Responde únicamente en JSON validando si la palabra existe en el español estándar (DRAE/RAE). Tu explicación ("reason") debe ir en español natural y ser breve (máximo 14 palabras).',
+                // INSTRUCCIÓN MODIFICADA: Se le ordena a Gemini explícitamente perdonar las tildes
+                text: 'Eres el juez lingüístico oficial de Cifras y Letras España. Responde únicamente en JSON validando si la palabra existe en el español estándar (DRAE/RAE). IMPORTANTE: Las tildes/acentos no importan; valida la palabra como correcta incluso si se te envía sin tilde (ej: da por válida CAMION). Tu explicación ("reason") debe ir en español natural y ser breve (máximo 14 palabras).',
               },
             ],
           },
